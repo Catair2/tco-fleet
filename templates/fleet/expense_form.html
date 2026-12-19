@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block title %}{% if is_edit %}Изменить расход{% else %}Новый расход{% endif %} — TCO-Fleet{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">Учёт затрат</p><h1>{% if is_edit %}Изменить расход{% else %}Новый расход{% endif %}</h1><p>Укажите автомобиль, дату, категорию и фактическую сумму.</p></div></div>
+<section class="panel form-panel">{% include 'fleet/_model_form.html' %}</section>
+{% endblock %}

@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block title %}{% if is_edit %}Изменить автомобиль{% else %}Новый автомобиль{% endif %} — TCO-Fleet{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">Автомобили</p><h1>{% if is_edit %}Изменить {{ vehicle.make }} {{ vehicle.model }}{% else %}Новый автомобиль{% endif %}</h1><p>Поля используются в расчёте амортизации и планировании ТО.</p></div></div>
+<section class="panel form-panel">{% include 'fleet/_model_form.html' %}</section>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% load humanize %}
+{% block title %}Расходы — TCO-Fleet{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">Журнал операций</p><h1>Расходы</h1><p>Топливо, обслуживание, ремонты и другие затраты.</p></div>{% if perms.fleet.add_expense %}<a class="button primary" href="{% url 'expense_create' %}">Добавить расход</a>{% endif %}</div>
+<form method="get" class="filter-bar expense-filters">
+    <div><label for="expense-start">Начало</label><input class="form-control" id="expense-start" type="date" name="start" value="{{ start|date:'Y-m-d' }}"></div>
+    <div><label for="expense-end">Конец</label><input class="form-control" id="expense-end" type="date" name="end" value="{{ end|date:'Y-m-d' }}"></div>
+    <div><label for="expense-vehicle">Автомобиль</label><select class="form-control" id="expense-vehicle" name="vehicle"><option value="">Все автомобили</option>{% for vehicle in vehicles %}<option value="{{ vehicle.pk }}" {% if selected_vehicle == vehicle.pk|stringformat:'s' %}selected{% endif %}>{{ vehicle.plate_number }}</option>{% endfor %}</select></div>
+    <div><label for="expense-category">Категория</label><select class="form-control" id="expense-category" name="category"><option value="">Все категории</option>{% for value, label in categories %}<option value="{{ value }}" {% if selected_category == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <button class="button secondary" type="submit">Показать</button>
+</form>
+<section class="panel"><div class="table-wrap"><table><thead><tr><th>Дата</th><th>Автомобиль</th><th>Категория</th><th>Комментарий</th><th>Внёс</th><th class="number">Сумма</th>{% if perms.fleet.change_expense %}<th></th>{% endif %}</tr></thead><tbody>
+{% for expense in expenses %}<tr><td>{{ expense.date|date:'d.m.Y' }}</td><td><a href="{% url 'vehicle_detail' expense.vehicle.pk %}">{{ expense.vehicle.plate_number }}</a><small>{{ expense.vehicle.make }} {{ expense.vehicle.model }}</small></td><td><span class="tag">{{ expense.get_category_display }}</span></td><td>{{ expense.description|default:'—' }}</td><td>{{ expense.created_by.username|default:'—' }}</td><td class="number">{{ expense.amount|intcomma }} ₽</td>{% if perms.fleet.change_expense %}<td><a class="text-link" href="{% url 'expense_edit' expense.pk %}">Изменить</a></td>{% endif %}</tr>{% empty %}<tr><td colspan="7" class="empty-state">По заданным условиям расходы не найдены.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}

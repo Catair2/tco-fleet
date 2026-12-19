@@ -1,0 +1,5 @@
+<form method="get" class="period-form" aria-label="Выбор периода">
+    <div><label for="period-start">Начало</label><input class="form-control" id="period-start" type="date" name="start" value="{{ start|date:'Y-m-d' }}"></div>
+    <div><label for="period-end">Конец</label><input class="form-control" id="period-end" type="date" name="end" value="{{ end|date:'Y-m-d' }}"></div>
+    <button class="button secondary" type="submit">Применить</button>
+</form>

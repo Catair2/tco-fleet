@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% load humanize %}
+{% block title %}Автомобили — TCO-Fleet{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">Справочник</p><h1>Автомобили</h1><p>Транспортные средства и основные параметры расчёта.</p></div>{% if perms.fleet.add_vehicle %}<a class="button primary" href="{% url 'vehicle_create' %}">Добавить автомобиль</a>{% endif %}</div>
+<form method="get" class="filter-bar">
+    <div class="search-field"><label for="vehicle-search">Поиск</label><input class="form-control" id="vehicle-search" type="search" name="q" value="{{ query }}" placeholder="Госномер, марка или модель"></div>
+    <div><label for="vehicle-type">Тип транспорта</label><select class="form-control" id="vehicle-type" name="type"><option value="">Все типы</option>{% for value, label in vehicle_types %}<option value="{{ value }}" {% if selected_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <button class="button secondary" type="submit">Найти</button>
+    {% if query or selected_type %}<a class="button ghost" href="{% url 'vehicle_list' %}">Сбросить</a>{% endif %}
+</form>
+<div class="vehicle-grid">
+{% for vehicle in vehicles %}
+    <article class="vehicle-card">
+        <div class="vehicle-card-top"><span class="vehicle-type">{{ vehicle.get_vehicle_type_display }}</span><span class="plate">{{ vehicle.plate_number }}</span></div>
+        <h2>{{ vehicle.make }} {{ vehicle.model }}</h2><p>{{ vehicle.year }} год выпуска</p>
+        <dl><div><dt>Стоимость покупки</dt><dd>{{ vehicle.purchase_price|intcomma }} ₽</dd></div><div><dt>Последнее ТО</dt><dd>{{ vehicle.last_service_date|date:'d.m.Y'|default:'Не указано' }}</dd></div><div><dt>Следующее ТО</dt><dd>{{ vehicle.next_service_date|date:'d.m.Y'|default:'Не рассчитано' }}</dd></div></dl>
+        <a class="button secondary full" href="{% url 'vehicle_detail' vehicle.pk %}">Открыть карточку</a>
+    </article>
+{% empty %}<div class="panel empty-state">Автомобили не найдены. Измените фильтр или добавьте первый автомобиль.</div>{% endfor %}
+</div>
+{% endblock %}

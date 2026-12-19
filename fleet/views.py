@@ -1,0 +1,272 @@
+import csv
+from datetime import date
+from decimal import Decimal
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required, permission_required
+from django.db import connections
+from django.db.models import Q
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+
+from .calculations import (
+    category_breakdown,
+    default_period,
+    fleet_metrics,
+    monthly_expense_series,
+    vehicle_metrics,
+)
+from .forms import ExpenseForm, MileageForm, VehicleForm
+from .models import Expense, Vehicle
+
+ZERO = Decimal("0.00")
+
+
+def requested_period(request):
+    default_start, default_end = default_period()
+    try:
+        start = date.fromisoformat(request.GET.get("start", str(default_start)))
+        end = date.fromisoformat(request.GET.get("end", str(default_end)))
+        if start > end:
+            raise ValueError
+    except ValueError:
+        messages.error(request, "Некорректный период. Показаны данные за текущий год.")
+        return default_start, default_end
+    return start, end
+
+
+def totals_for(metrics):
+    return {
+        "expenses": sum((item["expenses"] for item in metrics), ZERO),
+        "depreciation": sum((item["depreciation"] for item in metrics), ZERO),
+        "mileage": sum((item["mileage"] for item in metrics), ZERO),
+        "tco": sum((item["tco"] for item in metrics), ZERO),
+        "forecast": sum((item["forecast"] for item in metrics), ZERO),
+    }
+
+
+@login_required
+def dashboard(request):
+    start, end = requested_period(request)
+    vehicles = list(Vehicle.objects.all())
+    metrics = fleet_metrics(vehicles, start, end)
+    totals = totals_for(metrics)
+    totals["cost_per_km"] = (
+        (totals["tco"] / totals["mileage"]).quantize(Decimal("0.01"))
+        if totals["mileage"]
+        else None
+    )
+    return render(
+        request,
+        "fleet/dashboard.html",
+        {
+            "start": start,
+            "end": end,
+            "metrics": metrics,
+            "totals": totals,
+            "vehicle_count": len(vehicles),
+            "monthly": monthly_expense_series(reference_date=end),
+            "categories": category_breakdown(start, end),
+            "recent_expenses": Expense.objects.select_related("vehicle")[:6],
+        },
+    )
+
+
+@login_required
+def vehicle_list(request):
+    query = request.GET.get("q", "").strip()
+    vehicle_type = request.GET.get("type", "")
+    vehicles = Vehicle.objects.all()
+    if query:
+        vehicles = vehicles.filter(
+            Q(plate_number__icontains=query)
+            | Q(make__icontains=query)
+            | Q(model__icontains=query)
+        )
+    if vehicle_type in Vehicle.VehicleType.values:
+        vehicles = vehicles.filter(vehicle_type=vehicle_type)
+    return render(
+        request,
+        "fleet/vehicle_list.html",
+        {
+            "vehicles": vehicles,
+            "query": query,
+            "selected_type": vehicle_type,
+            "vehicle_types": Vehicle.VehicleType.choices,
+        },
+    )
+
+
+@permission_required("fleet.add_vehicle", raise_exception=True)
+def vehicle_create(request):
+    form = VehicleForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        vehicle = form.save()
+        messages.success(request, "Автомобиль добавлен.")
+        return redirect("vehicle_detail", pk=vehicle.pk)
+    return render(request, "fleet/vehicle_form.html", {"form": form, "is_edit": False})
+
+
+@permission_required("fleet.change_vehicle", raise_exception=True)
+def vehicle_edit(request, pk):
+    vehicle = get_object_or_404(Vehicle, pk=pk)
+    form = VehicleForm(request.POST or None, instance=vehicle)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Данные автомобиля обновлены.")
+        return redirect("vehicle_detail", pk=vehicle.pk)
+    return render(
+        request, "fleet/vehicle_form.html", {"form": form, "vehicle": vehicle, "is_edit": True}
+    )
+
+
+@login_required
+def vehicle_detail(request, pk):
+    vehicle = get_object_or_404(Vehicle, pk=pk)
+    start, end = requested_period(request)
+    return render(
+        request,
+        "fleet/vehicle_detail.html",
+        {
+            "vehicle": vehicle,
+            "metrics": vehicle_metrics(vehicle, start, end),
+            "start": start,
+            "end": end,
+            "expenses": vehicle.expenses.all()[:10],
+            "mileage_records": vehicle.mileage_records.all()[:10],
+        },
+    )
+
+
+@login_required
+def expense_list(request):
+    expenses = Expense.objects.select_related("vehicle", "created_by")
+    selected_vehicle = request.GET.get("vehicle", "")
+    selected_category = request.GET.get("category", "")
+    if selected_vehicle.isdigit():
+        expenses = expenses.filter(vehicle_id=selected_vehicle)
+    if selected_category in Expense.Category.values:
+        expenses = expenses.filter(category=selected_category)
+    start, end = requested_period(request)
+    expenses = expenses.filter(date__range=(start, end))
+    return render(
+        request,
+        "fleet/expense_list.html",
+        {
+            "expenses": expenses[:250],
+            "vehicles": Vehicle.objects.all(),
+            "categories": Expense.Category.choices,
+            "selected_vehicle": selected_vehicle,
+            "selected_category": selected_category,
+            "start": start,
+            "end": end,
+        },
+    )
+
+
+@permission_required("fleet.add_expense", raise_exception=True)
+def expense_create(request):
+    initial = {"date": date.today()}
+    if request.GET.get("vehicle", "").isdigit():
+        initial["vehicle"] = request.GET["vehicle"]
+    form = ExpenseForm(request.POST or None, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        expense = form.save(commit=False)
+        expense.created_by = request.user
+        expense.save()
+        messages.success(request, "Расход сохранён.")
+        return redirect("expense_list")
+    return render(request, "fleet/expense_form.html", {"form": form, "is_edit": False})
+
+
+@permission_required("fleet.change_expense", raise_exception=True)
+def expense_edit(request, pk):
+    expense = get_object_or_404(Expense, pk=pk)
+    form = ExpenseForm(request.POST or None, instance=expense)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Расход обновлён.")
+        return redirect("expense_list")
+    return render(
+        request, "fleet/expense_form.html", {"form": form, "expense": expense, "is_edit": True}
+    )
+
+
+@permission_required("fleet.add_mileagerecord", raise_exception=True)
+def mileage_create(request):
+    initial = {"date": date.today()}
+    if request.GET.get("vehicle", "").isdigit():
+        initial["vehicle"] = request.GET["vehicle"]
+    form = MileageForm(request.POST or None, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        mileage = form.save(commit=False)
+        mileage.created_by = request.user
+        mileage.save()
+        messages.success(request, "Пробег добавлен.")
+        return redirect("vehicle_detail", pk=mileage.vehicle.pk)
+    return render(request, "fleet/mileage_form.html", {"form": form})
+
+
+@login_required
+def compare(request):
+    start, end = requested_period(request)
+    metrics = fleet_metrics(Vehicle.objects.all(), start, end)
+    metrics.sort(key=lambda item: item["tco"], reverse=True)
+    return render(
+        request, "fleet/compare.html", {"metrics": metrics, "start": start, "end": end}
+    )
+
+
+@login_required
+def report(request):
+    start, end = requested_period(request)
+    metrics = fleet_metrics(Vehicle.objects.all(), start, end)
+    return render(
+        request,
+        "fleet/report.html",
+        {
+            "metrics": metrics,
+            "totals": totals_for(metrics),
+            "categories": category_breakdown(start, end),
+            "start": start,
+            "end": end,
+        },
+    )
+
+
+@login_required
+def report_export(request):
+    start, end = requested_period(request)
+    metrics = fleet_metrics(Vehicle.objects.all(), start, end)
+    response = HttpResponse(content_type="text/csv; charset=utf-8-sig")
+    response["Content-Disposition"] = (
+        f'attachment; filename="tco-fleet-{start}-{end}.csv"'
+    )
+    response.write("\ufeff")
+    writer = csv.writer(response, delimiter=";")
+    writer.writerow(["Госномер", "Автомобиль", "Расходы", "Амортизация", "TCO", "Пробег", "₽/км", "Прогноз"])
+    for item in metrics:
+        vehicle = item["vehicle"]
+        writer.writerow(
+            [
+                vehicle.plate_number,
+                f"{vehicle.make} {vehicle.model}",
+                item["expenses"],
+                item["depreciation"],
+                item["tco"],
+                item["mileage"],
+                item["cost_per_km"] or "",
+                item["forecast"],
+            ]
+        )
+    return response
+
+
+def health(request):
+    try:
+        with connections["default"].cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+    except Exception:
+        return JsonResponse({"status": "error", "database": "unavailable"}, status=503)
+    return JsonResponse({"status": "ok", "database": "ok"})

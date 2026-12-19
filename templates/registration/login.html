@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block title %}Вход — TCO-Fleet{% endblock %}
+{% block public_content %}
+<section class="login-card">
+    <div class="login-brand"><span class="brand-mark">TCO</span><span><strong>Fleet</strong><small>учёт автопарка</small></span></div>
+    <p class="eyebrow">Система расчёта стоимости владения</p>
+    <h1>С возвращением</h1>
+    <p class="muted">Войдите, чтобы посмотреть расходы и показатели автопарка.</p>
+    {% if form.non_field_errors %}<div class="form-error" role="alert">Неверное имя пользователя или пароль.</div>{% endif %}
+    <form method="post" class="stack-form">
+        {% csrf_token %}
+        <div class="form-group">
+            <label for="id_username">Имя пользователя</label>
+            <input class="form-control" type="text" name="username" id="id_username" autocomplete="username" required autofocus>
+        </div>
+        <div class="form-group">
+            <label for="id_password">Пароль</label>
+            <input class="form-control" type="password" name="password" id="id_password" autocomplete="current-password" required>
+        </div>
+        <input type="hidden" name="next" value="{{ next }}">
+        <button class="button primary full" type="submit">Войти</button>
+    </form>
+    {% if demo_mode %}<div class="demo-hint"><strong>Локальная демонстрация</strong><br>Логин: <code>demo</code> · Пароль: <code>demo12345</code></div>{% endif %}
+</section>
+{% endblock %}

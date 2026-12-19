@@ -1,0 +1,64 @@
+{% load static %}
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Учёт расходов автопарка и расчёт полной стоимости владения">
+    <title>{% block title %}TCO-Fleet{% endblock %}</title>
+    <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body>
+{% if user.is_authenticated %}
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+        <button class="nav-close" type="button" data-nav-close aria-label="Закрыть меню">Закрыть</button>
+        <a class="brand" href="{% url 'dashboard' %}" aria-label="TCO-Fleet, на главную">
+            <span class="brand-mark">TCO</span>
+            <span><strong>Fleet</strong><small>учёт автопарка</small></span>
+        </a>
+        <nav class="main-nav" aria-label="Основная навигация">
+            <a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == 'dashboard' %}class="active" aria-current="page"{% endif %}>Обзор</a>
+            <a href="{% url 'vehicle_list' %}" {% if 'vehicle' in request.resolver_match.url_name %}class="active" aria-current="page"{% endif %}>Автомобили</a>
+            <a href="{% url 'expense_list' %}" {% if 'expense' in request.resolver_match.url_name %}class="active" aria-current="page"{% endif %}>Расходы</a>
+            <a href="{% url 'compare' %}" {% if request.resolver_match.url_name == 'compare' %}class="active" aria-current="page"{% endif %}>Сравнение</a>
+            <a href="{% url 'report' %}" {% if 'report' in request.resolver_match.url_name %}class="active" aria-current="page"{% endif %}>Отчёты</a>
+        </nav>
+        <div class="sidebar-note">
+            <span class="status-dot"></span>
+            <span>Локальная версия<br><small>Учебный проект, 2026</small></span>
+        </div>
+    </aside>
+    <div class="workspace">
+        <header class="topbar">
+            <button class="icon-button nav-toggle" type="button" data-nav-toggle aria-controls="sidebar" aria-expanded="false">Меню</button>
+            <div class="topbar-user">
+                <span class="user-avatar">{{ user.first_name|default:user.username|slice:':1'|upper }}</span>
+                <span><strong>{{ user.get_full_name|default:user.username }}</strong><small>{{ user.username }}</small></span>
+                <form method="post" action="{% url 'logout' %}">
+                    {% csrf_token %}
+                    <button class="text-button" type="submit">Выйти</button>
+                </form>
+            </div>
+        </header>
+        <main class="content" id="main-content">
+            {% if messages %}
+            <div class="messages" aria-live="polite">
+                {% for message in messages %}
+                <div class="message {{ message.tags }}">{{ message }}<button type="button" data-dismiss aria-label="Закрыть">×</button></div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</div>
+{% else %}
+<main class="auth-main">
+    {% block public_content %}{% endblock %}
+</main>
+{% endif %}
+<script src="{% static 'js/app.js' %}" defer></script>
+</body>
+</html>

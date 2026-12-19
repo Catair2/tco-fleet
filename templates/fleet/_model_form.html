@@ -1,0 +1,18 @@
+<form method="post" class="model-form">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="form-error">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="form-grid">
+        {% for field in form %}
+        <div class="form-group {% if field.name == 'description' or field.name == 'note' %}wide{% endif %}">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<small class="help-text">{{ field.help_text }}</small>{% endif %}
+            {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+        </div>
+        {% endfor %}
+    </div>
+    <div class="form-actions">
+        <button class="button primary" type="submit">Сохранить</button>
+        <button class="button secondary" type="button" data-back>Отмена</button>
+    </div>
+</form>
