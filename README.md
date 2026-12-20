@@ -19,19 +19,52 @@
 
 Django 5.2, Python 3.12, SQLite для локальной разработки, PostgreSQL 16 в контейнерах, Nginx, Gunicorn, Docker Compose, GitHub Actions. Интерфейс сделан на Django Templates, CSS и небольшом количестве JavaScript.
 
+## Структура проекта
+
+```text
+backend/                  серверная часть на Django
+  config/                 настройки, основные URL, WSGI и ASGI
+  fleet/                  модели, формы, расчёты, представления и тесты
+    management/           команда создания демонстрационных данных
+  manage.py               точка входа Django
+  requirements.txt        основные Python-зависимости
+  requirements-dev.txt    зависимости для проверок
+frontend/                 интерфейс, не отдельное Node.js-приложение
+  templates/              HTML-шаблоны Django
+  static/                 CSS, JavaScript и favicon
+scripts/
+  dev.mjs                 запуск Django с поддержкой --host и --port
+  ui-check.mjs            автоматическая проверка в браузере
+nginx/                    конфигурация reverse proxy
+.github/workflows/        CI pipeline
+Dockerfile                образ приложения
+compose.yaml              приложение + PostgreSQL + Nginx
+package.json              команды запуска и браузерных проверок
+```
+
+За бизнес-логику отвечает `backend/fleet`, за внешний вид — `frontend`. Локальная база `backend/db.sqlite3`, собранная статика и медиафайлы не отправляются в Git.
+
 ## Локальный запуск на Windows
 
 ```powershell
 cd tco-fleet
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-python manage.py migrate
-python manage.py seed_demo
+pip install -r backend/requirements.txt
+python backend/manage.py migrate
+python backend/manage.py seed_demo
 npm run dev
 ```
 
 Открыть `http://localhost:7100/`.
+
+`npm run dev` нужен только как удобная обёртка для предпросмотра: он запускает Python из `.venv` и передаёт ему `backend/manage.py`. Node.js не обрабатывает запросы приложения.
+
+Запуск без npm из активированного окружения:
+
+```powershell
+python backend/manage.py runserver 127.0.0.1:7100
+```
 
 Демонстрационные учётные записи:
 
@@ -40,19 +73,13 @@ npm run dev
 
 Механик может добавлять расходы и пробег, но не может добавлять автомобили. Учётные записи предназначены только для локальной демонстрации.
 
-Запуск без npm из активированного окружения:
-
-```powershell
-python manage.py runserver 127.0.0.1:7100
-```
-
 ## Проверки
 
 ```powershell
-pip install -r requirements-dev.txt
+pip install -r backend/requirements-dev.txt
 ruff check .
-python manage.py check
-python manage.py test
+python backend/manage.py check
+python backend/manage.py test fleet
 ```
 
 Для браузерной проверки при запущенном локальном сервере:
@@ -88,7 +115,7 @@ docker compose down
 
 ## CI
 
-Workflow `.github/workflows/ci.yml` запускается для push в `main`/`master`, pull request и вручную. Первый job устанавливает зависимости, запускает Ruff, системные проверки Django и тесты. После успешных тестов второй job проверяет Compose-конфигурацию и собирает Docker-образ. Публикация образа и автоматический деплой намеренно не добавлены: для учебного MVP сначала нужно выбрать сервер и способ хранения секретов.
+Workflow `.github/workflows/ci.yml` запускается для push в `master`/`main`, pull request и вручную. Первый job устанавливает зависимости, запускает Ruff, системные проверки Django и тесты. После успешных тестов второй job проверяет Compose-конфигурацию и собирает Docker-образ. Публикация образа и автоматический деплой намеренно не добавлены: для учебного MVP сначала нужно выбрать сервер и способ хранения секретов.
 
 ## Расчёты
 
@@ -98,21 +125,6 @@ Workflow `.github/workflows/ci.yml` запускается для push в `main`
 - **Прогноз** = среднее расходов за три прошлых полных календарных месяца.
 
 Стоимость покупки не включается в фактические расходы повторно: она учитывается через амортизацию.
-
-## Структура
-
-```text
-config/                 настройки Django и основные URL
-fleet/                  модели, формы, расчёты, представления и тесты
-fleet/management/       команда создания демонстрационных данных
-templates/              HTML-шаблоны
-static/                 CSS и JavaScript
-scripts/dev.mjs         запуск Django с поддержкой --host и --port
-nginx/                  конфигурация reverse proxy
-.github/workflows/      CI pipeline
-Dockerfile              образ приложения
-compose.yaml            приложение + PostgreSQL + Nginx
-```
 
 ## Упрощения MVP
 

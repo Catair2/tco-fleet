@@ -5,9 +5,9 @@
   "description": "Учебная система расчёта стоимости владения автопарком",
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "test": "python manage.py test",
+    "test": "python backend/manage.py test fleet",
     "test:ui": "node scripts/ui-check.mjs",
-    "build": "python manage.py collectstatic --noinput"
+    "build": "python backend/manage.py collectstatic --noinput"
   },
   "devDependencies": {
     "playwright": "^1.66.1"

@@ -27,7 +27,7 @@ const windowsPython = path.join(root, ".venv", "Scripts", "python.exe");
 const unixPython = path.join(root, ".venv", "bin", "python");
 const python = process.env.TCO_PYTHON ||
     (existsSync(windowsPython) ? windowsPython : existsSync(unixPython) ? unixPython : "python");
-const child = spawn(python, ["manage.py", "runserver", `${host}:${port}`], {
+const child = spawn(python, ["backend/manage.py", "runserver", `${host}:${port}`], {
     cwd: root,
     stdio: "inherit",
     env: { ...process.env, PYTHONUNBUFFERED: "1" },
