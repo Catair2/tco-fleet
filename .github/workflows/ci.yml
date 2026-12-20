@@ -29,9 +29,6 @@ jobs:
   docker:
     needs: check
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
     steps:
       - uses: actions/checkout@v4
       - name: Validate Compose configuration
@@ -62,17 +59,3 @@ jobs:
       - name: Stop Docker Compose
         if: always()
         run: docker compose -f deploy/compose.yaml down
-      - name: Log in to GitHub Container Registry
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Publish application image
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
-        run: |
-          docker tag tco-fleet:ci ghcr.io/catair2/tco-fleet:latest
-          docker tag tco-fleet:ci ghcr.io/catair2/tco-fleet:sha-${{ github.sha }}
-          docker push ghcr.io/catair2/tco-fleet:latest
-          docker push ghcr.io/catair2/tco-fleet:sha-${{ github.sha }}
