@@ -16,7 +16,9 @@ services:
     networks: [internal]
 
   web:
-    build: .
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
     restart: unless-stopped
     environment:
       DJANGO_DEBUG: "0"

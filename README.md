@@ -35,14 +35,18 @@ frontend/                 интерфейс, не отдельное Node.js-п
 scripts/
   dev.mjs                 запуск Django с поддержкой --host и --port
   ui-check.mjs            автоматическая проверка в браузере
-nginx/                    конфигурация reverse proxy
+deploy/                   запуск в Docker
+  Dockerfile              образ приложения
+  compose.yaml            приложение + PostgreSQL + Nginx
+  nginx/                  конфигурация reverse proxy
+  .env.example            пример переменных окружения
 .github/workflows/        CI pipeline
-Dockerfile                образ приложения
-compose.yaml              приложение + PostgreSQL + Nginx
 package.json              команды запуска и браузерных проверок
 ```
 
-За бизнес-логику отвечает `backend/fleet`, за внешний вид — `frontend`. Локальная база `backend/db.sqlite3`, собранная статика и медиафайлы не отправляются в Git.
+За бизнес-логику отвечает `backend/fleet`, за внешний вид — `frontend`, за контейнерный запуск — `deploy`. Локальная база `backend/db.sqlite3`, собранная статика и медиафайлы не отправляются в Git.
+
+Файл `.dockerignore` остаётся в корне проекта, потому что Docker ищет его в корне контекста сборки. Compose использует корень проекта как контекст, а Dockerfile находит по пути `deploy/Dockerfile`.
 
 ## Локальный запуск на Windows
 
@@ -97,6 +101,7 @@ npm run test:ui
 Требуется Docker с поддержкой Compose.
 
 ```powershell
+cd deploy
 Copy-Item .env.example .env
 # Обязательно заменить секретный ключ и пароль БД в .env
 docker compose up --build -d
@@ -105,7 +110,7 @@ docker compose exec web python manage.py seed_demo
 
 Приложение будет доступно через Nginx на `http://localhost:8080/`. Состояние: `http://localhost:8080/health/`.
 
-Остановка:
+Остановка из папки `deploy`:
 
 ```powershell
 docker compose down
