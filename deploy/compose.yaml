@@ -16,6 +16,7 @@ services:
     networks: [internal]
 
   web:
+    image: ghcr.io/catair2/tco-fleet:latest
     build:
       context: ..
       dockerfile: deploy/Dockerfile
