@@ -38,6 +38,30 @@ jobs:
         run: docker compose -f deploy/compose.yaml config
       - name: Build application image
         run: docker build -f deploy/Dockerfile -t tco-fleet:ci .
+      - name: Start Docker Compose
+        run: |
+          docker tag tco-fleet:ci ghcr.io/catair2/tco-fleet:latest
+          docker compose -f deploy/compose.yaml up -d --no-build
+      - name: Check running application
+        run: |
+          for attempt in {1..18}; do
+            if curl --fail --silent http://localhost:8080/health/ && \
+               curl --fail --silent --output /dev/null http://localhost:8080/login/ && \
+               curl --fail --silent --output /dev/null http://localhost:8080/static/css/app.css; then
+              docker compose -f deploy/compose.yaml ps
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
+      - name: Show Compose logs on failure
+        if: failure()
+        run: |
+          docker compose -f deploy/compose.yaml ps
+          docker compose -f deploy/compose.yaml logs
+      - name: Stop Docker Compose
+        if: always()
+        run: docker compose -f deploy/compose.yaml down
       - name: Log in to GitHub Container Registry
         if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
         uses: docker/login-action@v3

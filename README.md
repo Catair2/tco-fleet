@@ -106,9 +106,9 @@ docker compose down
 
 ## CI
 
-Workflow `.github/workflows/ci.yml` запускается для push в `master`/`main`, pull request и вручную. Первый job устанавливает зависимости, запускает Ruff и системные проверки Django. После успешных проверок второй job проверяет Compose-конфигурацию и собирает Docker-образ.
+Workflow `.github/workflows/ci.yml` запускается для push в `master`/`main`, pull request и вручную. Первый job устанавливает зависимости, запускает Ruff и системные проверки Django. Второй job собирает Docker-образ и временно запускает Compose с PostgreSQL, Django и Nginx. Затем проверяются health-check, страница входа и CSS. После проверки контейнеры останавливаются — сайт наружу не публикуется.
 
-При push в `master` или `main` образ публикуется в GitHub Container Registry как `ghcr.io/catair2/tco-fleet:latest`. Дополнительно создаётся тег `sha-<хеш коммита>`. Для pull request и ручного запуска образ только собирается, без публикации. Автоматический деплой не настроен.
+При push в `master` или `main` проверенный образ публикуется в GitHub Container Registry как `ghcr.io/catair2/tco-fleet:latest`. Дополнительно создаётся тег `sha-<хеш коммита>`. Для pull request и ручного запуска образ не публикуется. Автоматический деплой не настроен.
 
 ## Расчёты
 
