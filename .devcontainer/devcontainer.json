@@ -1,0 +1,16 @@
+{
+  "name": "TCO-Fleet",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "postCreateCommand": "docker compose -f deploy/compose.yaml up -d --build",
+  "postStartCommand": "docker compose -f deploy/compose.yaml up -d",
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": {
+      "label": "TCO-Fleet",
+      "onAutoForward": "openBrowser"
+    }
+  }
+}

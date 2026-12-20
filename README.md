@@ -104,6 +104,20 @@ docker compose down
 
 Данные PostgreSQL и статические файлы сохраняются в именованных томах. Команда `docker compose down -v` удалит данные, поэтому для обычной остановки она не используется.
 
+## Запуск в GitHub Codespaces
+
+В репозитории на GitHub выбрать **Code → Codespaces → Create codespace on master**. Настройка из `.devcontainer/devcontainer.json` устанавливает Docker, собирает образ приложения и запускает Compose. Первый запуск занимает несколько минут.
+
+После запуска контейнеров сайт можно открыть через уведомление или вкладку **Ports**, порт `8080`. Порт по умолчанию приватный, поэтому сайт доступен только владельцу Codespace.
+
+Для добавления демонстрационных данных:
+
+```bash
+docker compose -f deploy/compose.yaml exec web python manage.py seed_demo
+```
+
+Для остановки открыть `https://github.com/codespaces`, выбрать нужный Codespace и нажать **Stop codespace**. Закрытие вкладки браузера его не останавливает. При следующем запуске Compose стартует автоматически.
+
 ## CI
 
 Workflow `.github/workflows/ci.yml` запускается для push в `master`/`main`, pull request и вручную. Первый job устанавливает зависимости, запускает Ruff и системные проверки Django. Второй job собирает Docker-образ и временно запускает Compose с PostgreSQL, Django и Nginx. Затем проверяются health-check, страница входа и CSS. После проверки контейнеры останавливаются — сайт наружу не публикуется.
