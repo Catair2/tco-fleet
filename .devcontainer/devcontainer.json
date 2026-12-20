@@ -2,7 +2,13 @@
   "name": "TCO-Fleet",
   "image": "mcr.microsoft.com/devcontainers/python:3.12",
   "features": {
-    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {
+      "moby": false
+    }
+  },
+  "containerEnv": {
+    "DJANGO_ALLOWED_HOSTS": "localhost,127.0.0.1,.app.github.dev",
+    "DJANGO_CSRF_TRUSTED_ORIGINS": "https://*.app.github.dev"
   },
   "postCreateCommand": "docker compose -f deploy/compose.yaml up -d --build",
   "postStartCommand": "docker compose -f deploy/compose.yaml up -d",

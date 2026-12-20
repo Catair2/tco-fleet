@@ -26,6 +26,7 @@ services:
       DEMO_MODE: "0"
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-change-this-secret-before-deploy}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-}
       DB_ENGINE: postgres
       POSTGRES_DB: ${POSTGRES_DB:-tco_fleet}
       POSTGRES_USER: ${POSTGRES_USER:-tco_user}
