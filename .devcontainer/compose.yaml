@@ -1,6 +1,7 @@
 services:
   web:
     environment:
+      DJANGO_DEBUG: "1"
       DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1,.app.github.dev"
-      DJANGO_CSRF_TRUSTED_ORIGINS: "https://*.app.github.dev"
-      DJANGO_SECURE_COOKIES: "1"
+      DJANGO_CSRF_TRUSTED_ORIGINS: "https://*.app.github.dev,http://localhost:8080,http://127.0.0.1:8080,https://localhost:8080,https://127.0.0.1:8080"
+      DJANGO_SECURE_COOKIES: "0"
