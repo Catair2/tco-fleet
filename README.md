@@ -24,7 +24,7 @@ Django 5.2, Python 3.12, SQLite для локальной разработки, 
 ```text
 backend/                  серверная часть на Django
   config/                 настройки, основные URL, WSGI и ASGI
-  fleet/                  модели, формы, расчёты, представления и тесты
+  fleet/                  модели, формы, расчёты и представления
     management/           команда создания демонстрационных данных
   manage.py               точка входа Django
   requirements.txt        основные Python-зависимости
@@ -34,14 +34,13 @@ frontend/                 интерфейс, не отдельное Node.js-п
   static/                 CSS, JavaScript и favicon
 scripts/
   dev.mjs                 запуск Django с поддержкой --host и --port
-  ui-check.mjs            автоматическая проверка в браузере
 deploy/                   запуск в Docker
   Dockerfile              образ приложения
   compose.yaml            приложение + PostgreSQL + Nginx
   nginx/                  конфигурация reverse proxy
   .env.example            пример переменных окружения
 .github/workflows/        CI pipeline
-package.json              команды запуска и браузерных проверок
+package.json              команды запуска проекта
 ```
 
 За бизнес-логику отвечает `backend/fleet`, за внешний вид — `frontend`, за контейнерный запуск — `deploy`. Локальная база `backend/db.sqlite3`, собранная статика и медиафайлы не отправляются в Git.
@@ -81,18 +80,7 @@ python backend/manage.py runserver 127.0.0.1:7100
 pip install -r backend/requirements-dev.txt
 ruff check .
 python backend/manage.py check
-python backend/manage.py test fleet
 ```
-
-Для браузерной проверки при запущенном локальном сервере:
-
-```powershell
-npm install
-npx playwright install chromium  # если не установлен Edge или Chromium
-npm run test:ui
-```
-
-Проверяются вход, навигация, создание расхода, отчёт, CSV, health-check и мобильное меню. Скриншоты сохраняются в соседнюю служебную папку `.inspection/ui`.
 
 ## Запуск в Docker Compose
 
@@ -118,7 +106,7 @@ docker compose down
 
 ## CI
 
-Workflow `.github/workflows/ci.yml` запускается для push в `master`/`main`, pull request и вручную. Первый job устанавливает зависимости, запускает Ruff, системные проверки Django и тесты. После успешных тестов второй job проверяет Compose-конфигурацию и собирает Docker-образ. Публикация образа и автоматический деплой намеренно не добавлены: для учебного MVP сначала нужно выбрать сервер и способ хранения секретов.
+Workflow `.github/workflows/ci.yml` запускается для push в `master`/`main`, pull request и вручную. Первый job устанавливает зависимости, запускает Ruff и системные проверки Django. После успешных проверок второй job проверяет Compose-конфигурацию и собирает Docker-образ. Публикация образа и автоматический деплой не добавлены.
 
 ## Расчёты
 

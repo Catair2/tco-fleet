@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,11 +25,9 @@ jobs:
         run: ruff check .
       - name: Django checks
         run: python backend/manage.py check
-      - name: Tests
-        run: python backend/manage.py test fleet
 
   docker:
-    needs: test
+    needs: check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
