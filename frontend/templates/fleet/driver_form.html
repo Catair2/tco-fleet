@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block title %}{% if is_edit %}Изменить водителя{% else %}Новый водитель{% endif %} — TCO-Fleet{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">Водители</p><h1>{% if is_edit %}Изменить {{ driver.full_name }}{% else %}Новый водитель{% endif %}</h1><p>Заполните основные данные. Закрепить автомобиль можно в его карточке.</p></div></div>
+<section class="panel form-panel">{% include 'fleet/_model_form.html' %}</section>
+{% endblock %}

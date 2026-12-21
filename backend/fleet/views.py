@@ -17,8 +17,15 @@ from .calculations import (
     monthly_expense_series,
     vehicle_metrics,
 )
-from .forms import EmployeeCreationForm, ExpenseForm, MileageForm, VehicleForm
-from .models import Expense, Vehicle
+from .forms import (
+    DowntimeForm,
+    DriverForm,
+    EmployeeCreationForm,
+    ExpenseForm,
+    MileageForm,
+    VehicleForm,
+)
+from .models import DowntimeRecord, Driver, Expense, Vehicle
 
 ZERO = Decimal("0.00")
 
@@ -40,6 +47,7 @@ def totals_for(metrics):
     return {
         "expenses": sum((item["expenses"] for item in metrics), ZERO),
         "depreciation": sum((item["depreciation"] for item in metrics), ZERO),
+        "downtime_losses": sum((item["downtime_losses"] for item in metrics), ZERO),
         "mileage": sum((item["mileage"] for item in metrics), ZERO),
         "tco": sum((item["tco"] for item in metrics), ZERO),
         "forecast": sum((item["forecast"] for item in metrics), ZERO),
@@ -83,6 +91,38 @@ def user_create(request):
         messages.success(request, f"Пользователь {user.username} создан.")
         return redirect("user_create")
     return render(request, "fleet/user_form.html", {"form": form})
+
+
+@login_required
+def driver_list(request):
+    return render(
+        request,
+        "fleet/driver_list.html",
+        {"drivers": Driver.objects.prefetch_related("vehicles")},
+    )
+
+
+@permission_required("fleet.add_driver", raise_exception=True)
+def driver_create(request):
+    form = DriverForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        driver = form.save()
+        messages.success(request, f"Водитель {driver.full_name} добавлен.")
+        return redirect("driver_list")
+    return render(request, "fleet/driver_form.html", {"form": form, "is_edit": False})
+
+
+@permission_required("fleet.change_driver", raise_exception=True)
+def driver_edit(request, pk):
+    driver = get_object_or_404(Driver, pk=pk)
+    form = DriverForm(request.POST or None, instance=driver)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Данные водителя обновлены.")
+        return redirect("driver_list")
+    return render(
+        request, "fleet/driver_form.html", {"form": form, "driver": driver, "is_edit": True}
+    )
 
 
 @login_required
@@ -147,6 +187,7 @@ def vehicle_detail(request, pk):
             "end": end,
             "expenses": vehicle.expenses.all()[:10],
             "mileage_records": vehicle.mileage_records.all()[:10],
+            "downtime_records": vehicle.downtime_records.all()[:10],
         },
     )
 
@@ -221,6 +262,58 @@ def mileage_create(request):
 
 
 @login_required
+def downtime_list(request):
+    start, end = requested_period(request)
+    records = DowntimeRecord.objects.select_related("vehicle", "created_by").filter(
+        start_date__lte=end, end_date__gte=start
+    )
+    selected_vehicle = request.GET.get("vehicle", "")
+    if selected_vehicle.isdigit():
+        records = records.filter(vehicle_id=selected_vehicle)
+    return render(
+        request,
+        "fleet/downtime_list.html",
+        {
+            "records": records[:250],
+            "vehicles": Vehicle.objects.all(),
+            "selected_vehicle": selected_vehicle,
+            "start": start,
+            "end": end,
+        },
+    )
+
+
+@permission_required("fleet.add_downtimerecord", raise_exception=True)
+def downtime_create(request):
+    initial = {"start_date": date.today(), "end_date": date.today()}
+    if request.GET.get("vehicle", "").isdigit():
+        initial["vehicle"] = request.GET["vehicle"]
+    form = DowntimeForm(request.POST or None, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        downtime = form.save(commit=False)
+        downtime.created_by = request.user
+        downtime.save()
+        messages.success(request, "Простой сохранён.")
+        return redirect("downtime_list")
+    return render(request, "fleet/downtime_form.html", {"form": form, "is_edit": False})
+
+
+@permission_required("fleet.change_downtimerecord", raise_exception=True)
+def downtime_edit(request, pk):
+    downtime = get_object_or_404(DowntimeRecord, pk=pk)
+    form = DowntimeForm(request.POST or None, instance=downtime)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Данные простоя обновлены.")
+        return redirect("downtime_list")
+    return render(
+        request,
+        "fleet/downtime_form.html",
+        {"form": form, "downtime": downtime, "is_edit": True},
+    )
+
+
+@login_required
 def compare(request):
     start, end = requested_period(request)
     metrics = fleet_metrics(Vehicle.objects.all(), start, end)
@@ -257,7 +350,7 @@ def report_export(request):
     )
     response.write("\ufeff")
     writer = csv.writer(response, delimiter=";")
-    writer.writerow(["Госномер", "Автомобиль", "Расходы", "Амортизация", "TCO", "Пробег", "₽/км", "Прогноз"])
+    writer.writerow(["Госномер", "Автомобиль", "Расходы", "Амортизация", "Потери от простоев", "TCO", "Пробег", "₽/км", "Прогноз"])
     for item in metrics:
         vehicle = item["vehicle"]
         writer.writerow(
@@ -266,6 +359,7 @@ def report_export(request):
                 f"{vehicle.make} {vehicle.model}",
                 item["expenses"],
                 item["depreciation"],
+                item["downtime_losses"],
                 item["tco"],
                 item["mileage"],
                 item["cost_per_km"] or "",

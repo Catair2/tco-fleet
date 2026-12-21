@@ -9,7 +9,7 @@
 {% include 'fleet/_period_form.html' %}
 <section class="metrics-grid" aria-label="Ключевые показатели">
     <article class="metric-card"><span>Автомобилей</span><strong>{{ vehicle_count }}</strong><small>в базе системы</small></article>
-    <article class="metric-card"><span>Полная стоимость владения</span><strong>{{ totals.tco|intcomma }} ₽</strong><small>расходы + амортизация</small></article>
+    <article class="metric-card"><span>Полная стоимость владения</span><strong>{{ totals.tco|intcomma }} ₽</strong><small>расходы + амортизация + простои</small></article>
     <article class="metric-card"><span>Стоимость километра</span><strong>{% if totals.cost_per_km is not None %}{{ totals.cost_per_km|floatformat:2 }} ₽{% else %}—{% endif %}</strong><small>по общему пробегу {{ totals.mileage|intcomma }} км</small></article>
     <article class="metric-card accent"><span>Прогноз на следующий месяц</span><strong>{{ totals.forecast|intcomma }} ₽</strong><small>среднее за три прошлых месяца</small></article>
 </section>

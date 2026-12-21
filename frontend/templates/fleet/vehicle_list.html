@@ -14,7 +14,7 @@
     <article class="vehicle-card">
         <div class="vehicle-card-top"><span class="vehicle-type">{{ vehicle.get_vehicle_type_display }}</span><span class="plate">{{ vehicle.plate_number }}</span></div>
         <h2>{{ vehicle.make }} {{ vehicle.model }}</h2><p>{{ vehicle.year }} год выпуска</p>
-        <dl><div><dt>Стоимость покупки</dt><dd>{{ vehicle.purchase_price|intcomma }} ₽</dd></div><div><dt>Последнее ТО</dt><dd>{{ vehicle.last_service_date|date:'d.m.Y'|default:'Не указано' }}</dd></div><div><dt>Следующее ТО</dt><dd>{{ vehicle.next_service_date|date:'d.m.Y'|default:'Не рассчитано' }}</dd></div></dl>
+        <dl><div><dt>Водитель</dt><dd>{{ vehicle.driver.full_name|default:'Не назначен' }}</dd></div><div><dt>Стоимость покупки</dt><dd>{{ vehicle.purchase_price|intcomma }} ₽</dd></div><div><dt>Последнее ТО</dt><dd>{{ vehicle.last_service_date|date:'d.m.Y'|default:'Не указано' }}</dd></div><div><dt>Следующее ТО</dt><dd>{{ vehicle.next_service_date|date:'d.m.Y'|default:'Не рассчитано' }}</dd></div></dl>
         <a class="button secondary full" href="{% url 'vehicle_detail' vehicle.pk %}">Открыть карточку</a>
     </article>
 {% empty %}<div class="panel empty-state">Автомобили не найдены. Измените фильтр или добавьте первый автомобиль.</div>{% endfor %}

@@ -3,7 +3,7 @@
     {% if form.non_field_errors %}<div class="form-error">{{ form.non_field_errors }}</div>{% endif %}
     <div class="form-grid">
         {% for field in form %}
-        <div class="form-group {% if field.name == 'description' or field.name == 'note' %}wide{% endif %}">
+        <div class="form-group {% if field.name == 'description' or field.name == 'note' or field.name == 'reason' %}wide{% endif %}">
             <label for="{{ field.id_for_label }}">{{ field.label }}</label>
             {{ field }}
             {% if field.help_text %}<small class="help-text">{{ field.help_text }}</small>{% endif %}

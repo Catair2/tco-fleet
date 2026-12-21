@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block title %}{% if is_edit %}Изменить простой{% else %}Новый простой{% endif %} — TCO-Fleet{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">Учёт эксплуатации</p><h1>{% if is_edit %}Изменить простой{% else %}Новый простой{% endif %}</h1><p>Укажите период, причину и общую оценку потерь за весь простой.</p></div></div>
+<section class="panel form-panel">{% include 'fleet/_model_form.html' %}</section>
+{% endblock %}

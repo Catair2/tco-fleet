@@ -199,7 +199,7 @@ td small { display: block; }
 .report-header > div:first-child { display: flex; align-items: center; gap: 10px; font-size: 1.25rem; }
 .report-header h1 { margin-bottom: 5px; font-size: 1.5rem; }
 .report-header p { margin: 0; }
-.report-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 24px 0 32px; }
+.report-summary { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin: 24px 0 32px; }
 .report-summary div { padding: 14px; background: var(--surface-muted); }
 .report-summary span, .report-summary strong { display: block; }
 .report-summary span { color: var(--ink-500); font-size: .8rem; }

@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import Group, Permission
 
-from .models import Expense, MileageRecord, Vehicle
+from .models import DowntimeRecord, Driver, Expense, MileageRecord, Vehicle
 
 
 class StyledFormMixin:
@@ -64,6 +64,7 @@ class VehicleForm(StyledFormMixin, forms.ModelForm):
             "model",
             "year",
             "vehicle_type",
+            "driver",
             "purchase_date",
             "purchase_price",
             "useful_life_years",
@@ -100,3 +101,28 @@ class MileageForm(StyledFormMixin, forms.ModelForm):
             "date": forms.DateInput(attrs={"type": "date"}),
             "note": forms.Textarea(attrs={"rows": 3}),
         }
+
+
+class DriverForm(StyledFormMixin, forms.ModelForm):
+    class Meta:
+        model = Driver
+        fields = ["full_name", "phone", "license_number", "license_categories", "is_active"]
+
+
+class DowntimeForm(StyledFormMixin, forms.ModelForm):
+    class Meta:
+        model = DowntimeRecord
+        fields = ["vehicle", "start_date", "end_date", "reason", "loss_amount"]
+        widgets = {
+            "start_date": forms.DateInput(attrs={"type": "date"}),
+            "end_date": forms.DateInput(attrs={"type": "date"}),
+            "reason": forms.Textarea(attrs={"rows": 3}),
+        }
+
+    def clean(self):
+        cleaned_data = super().clean()
+        start_date = cleaned_data.get("start_date")
+        end_date = cleaned_data.get("end_date")
+        if start_date and end_date and end_date < start_date:
+            self.add_error("end_date", "Окончание простоя не может быть раньше начала.")
+        return cleaned_data

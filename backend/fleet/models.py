@@ -5,6 +5,23 @@ from django.core.validators import MinValueValidator
 from django.db import models
 
 
+class Driver(models.Model):
+    full_name = models.CharField("ФИО", max_length=120)
+    phone = models.CharField("Телефон", max_length=30, blank=True)
+    license_number = models.CharField("Водительское удостоверение", max_length=30, unique=True)
+    license_categories = models.CharField("Категории", max_length=30, default="B")
+    is_active = models.BooleanField("Работает", default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Водитель"
+        verbose_name_plural = "Водители"
+        ordering = ["full_name"]
+
+    def __str__(self):
+        return self.full_name
+
+
 class Vehicle(models.Model):
     class VehicleType(models.TextChoices):
         CAR = "car", "Легковой"
@@ -17,6 +34,14 @@ class Vehicle(models.Model):
     year = models.PositiveSmallIntegerField("Год выпуска")
     vehicle_type = models.CharField(
         "Тип", max_length=10, choices=VehicleType.choices, default=VehicleType.CAR
+    )
+    driver = models.ForeignKey(
+        Driver,
+        on_delete=models.SET_NULL,
+        related_name="vehicles",
+        verbose_name="Текущий водитель",
+        null=True,
+        blank=True,
     )
     purchase_date = models.DateField("Дата приобретения")
     purchase_price = models.DecimalField(
@@ -122,3 +147,42 @@ class MileageRecord(models.Model):
 
     def __str__(self):
         return f"{self.vehicle.plate_number} · {self.date} · {self.kilometers} км"
+
+
+class DowntimeRecord(models.Model):
+    vehicle = models.ForeignKey(
+        Vehicle,
+        on_delete=models.CASCADE,
+        related_name="downtime_records",
+        verbose_name="Автомобиль",
+    )
+    start_date = models.DateField("Начало простоя")
+    end_date = models.DateField("Окончание простоя")
+    reason = models.CharField("Причина", max_length=255)
+    loss_amount = models.DecimalField(
+        "Потери за весь простой, ₽",
+        max_digits=12,
+        decimal_places=2,
+        validators=[MinValueValidator(0)],
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name="Кто внёс",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Простой"
+        verbose_name_plural = "Простои"
+        ordering = ["-start_date", "-id"]
+        indexes = [models.Index(fields=["start_date", "end_date"])]
+
+    @property
+    def days(self):
+        return (self.end_date - self.start_date).days + 1
+
+    def __str__(self):
+        return f"{self.vehicle.plate_number} · {self.start_date} · {self.reason}"

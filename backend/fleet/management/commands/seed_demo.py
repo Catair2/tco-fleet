@@ -6,7 +6,7 @@ from django.contrib.auth.models import Group, Permission
 from django.core.management.base import BaseCommand
 
 from fleet.calculations import shift_month
-from fleet.models import Expense, MileageRecord, Vehicle
+from fleet.models import DowntimeRecord, Driver, Expense, MileageRecord, Vehicle
 
 
 class Command(BaseCommand):
@@ -72,6 +72,27 @@ class Command(BaseCommand):
             )
             vehicles.append(vehicle)
 
+        drivers_data = [
+            ("Алексей Петров", "+7 911 555-01-01", "2926 100001", "B, C"),
+            ("Дмитрий Соколов", "+7 911 555-01-02", "2926 100002", "B, C"),
+            ("Игорь Волков", "+7 911 555-01-03", "2926 100003", "B"),
+            ("Сергей Морозов", "+7 911 555-01-04", "2926 100004", "C, CE"),
+            ("Николай Фролов", "+7 911 555-01-05", "2926 100005", "B, C"),
+        ]
+        for vehicle, data in zip(vehicles, drivers_data, strict=True):
+            full_name, phone, license_number, categories = data
+            driver, _ = Driver.objects.get_or_create(
+                license_number=license_number,
+                defaults={
+                    "full_name": full_name,
+                    "phone": phone,
+                    "license_categories": categories,
+                },
+            )
+            if vehicle.driver_id != driver.id:
+                vehicle.driver = driver
+                vehicle.save(update_fields=["driver"])
+
         for vehicle_index, vehicle in enumerate(vehicles):
             for month_offset in range(-5, 1):
                 month = shift_month(today.replace(day=1), month_offset)
@@ -115,6 +136,24 @@ class Command(BaseCommand):
                             "created_by": demo,
                         },
                     )
+
+        downtime_data = [
+            (0, 16, 2, Decimal("6000"), "Демо: ожидание запчастей"),
+            (1, 35, 3, Decimal("12000"), "Демо: ремонт после поломки"),
+            (3, 10, 1, Decimal("9000"), "Демо: внеплановая диагностика"),
+        ]
+        for vehicle_index, days_ago, duration, loss, reason in downtime_data:
+            start_date = today - timedelta(days=days_ago)
+            DowntimeRecord.objects.get_or_create(
+                vehicle=vehicles[vehicle_index],
+                start_date=start_date,
+                reason=reason,
+                defaults={
+                    "end_date": start_date + timedelta(days=duration - 1),
+                    "loss_amount": loss,
+                    "created_by": demo,
+                },
+            )
 
         self.stdout.write(self.style.SUCCESS("Демонстрационные данные готовы."))
         self.stdout.write("Менеджер: demo / demo12345")

@@ -50,6 +50,17 @@ def forecast_next_month(vehicle, reference_date):
     return (sum(monthly_totals, ZERO) / Decimal(3)).quantize(Decimal("0.01"))
 
 
+def downtime_loss_for_period(vehicle, start, end):
+    records = vehicle.downtime_records.filter(start_date__lte=end, end_date__gte=start)
+    total = ZERO
+    for record in records:
+        actual_start = max(start, record.start_date)
+        actual_end = min(end, record.end_date)
+        days = (actual_end - actual_start).days + 1
+        total += record.loss_amount * Decimal(days) / Decimal(record.days)
+    return total.quantize(Decimal("0.01"))
+
+
 def vehicle_metrics(vehicle, start, end):
     expenses = vehicle.expenses.filter(date__range=(start, end)).aggregate(
         total=Sum("amount")
@@ -58,12 +69,14 @@ def vehicle_metrics(vehicle, start, end):
         total=Sum("kilometers")
     )["total"] or ZERO
     depreciation = depreciation_for_period(vehicle, start, end)
-    tco = (expenses + depreciation).quantize(Decimal("0.01"))
+    downtime_losses = downtime_loss_for_period(vehicle, start, end)
+    tco = (expenses + depreciation + downtime_losses).quantize(Decimal("0.01"))
     cost_per_km = (tco / mileage).quantize(Decimal("0.01")) if mileage else None
     return {
         "vehicle": vehicle,
         "expenses": expenses,
         "depreciation": depreciation,
+        "downtime_losses": downtime_losses,
         "mileage": mileage,
         "tco": tco,
         "cost_per_km": cost_per_km,
