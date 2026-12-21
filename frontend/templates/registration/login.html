@@ -20,6 +20,6 @@
         <input type="hidden" name="next" value="{{ next }}">
         <button class="button primary full" type="submit">Войти</button>
     </form>
-    {% if demo_mode %}<div class="demo-hint"><strong>Локальная демонстрация</strong><br>Логин: <code>demo</code> · Пароль: <code>demo12345</code></div>{% endif %}
+    {% if demo_mode %}<div class="demo-hint"><strong>Учётные записи для демонстрации</strong><br>Администратор: <code>admin</code> / <code>admin12345</code><br>Механик: <code>mechanic</code> / <code>mechanic12345</code><br>Бухгалтер: <code>accountant</code> / <code>accountant12345</code></div>{% endif %}
 </section>
 {% endblock %}

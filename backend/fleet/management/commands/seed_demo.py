@@ -14,14 +14,22 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         User = get_user_model()
-        demo, created = User.objects.get_or_create(
-            username="demo",
-            defaults={"first_name": "Демо", "last_name": "Пользователь", "is_staff": True},
-        )
-        if created:
-            demo.set_password("demo12345")
-            demo.is_superuser = True
-            demo.save()
+        admin = User.objects.filter(username="admin").first()
+        set_default_password = admin is None
+        if admin is None:
+            admin = User.objects.filter(username="demo").first()
+        if admin is None:
+            admin = User(username="admin")
+        if admin.username != "admin":
+            admin.username = "admin"
+            set_default_password = True
+        admin.first_name = "Администратор"
+        admin.last_name = "Автопарка"
+        admin.is_staff = True
+        admin.is_superuser = True
+        if set_default_password:
+            admin.set_password("admin12345")
+        admin.save()
 
         managers, _ = Group.objects.get_or_create(name="Руководители автопарка")
         mechanics, _ = Group.objects.get_or_create(name="Механики")
@@ -34,7 +42,7 @@ class Command(BaseCommand):
             )
         )
         accountants.permissions.set(fleet_permissions.filter(codename__startswith="view_"))
-        demo.groups.add(managers)
+        admin.groups.add(managers)
         mechanic, mechanic_created = User.objects.get_or_create(
             username="mechanic", defaults={"first_name": "Иван", "last_name": "Механик"}
         )
@@ -112,7 +120,7 @@ class Command(BaseCommand):
                     date=expense_date,
                     category=Expense.Category.FUEL,
                     description="Демо: заправка за месяц",
-                    defaults={"amount": fuel_amount, "created_by": demo},
+                    defaults={"amount": fuel_amount, "created_by": admin},
                 )
                 MileageRecord.objects.get_or_create(
                     vehicle=vehicle,
@@ -120,7 +128,7 @@ class Command(BaseCommand):
                     note="Демо: месячный пробег",
                     defaults={
                         "kilometers": Decimal(1250 + vehicle_index * 320 + (month_offset + 5) * 95),
-                        "created_by": demo,
+                        "created_by": admin,
                     },
                 )
                 if month_offset % 3 == 0:
@@ -131,7 +139,7 @@ class Command(BaseCommand):
                         description="Демо: плановое обслуживание",
                         defaults={
                             "amount": Decimal(7200 + vehicle_index * 1800),
-                            "created_by": demo,
+                            "created_by": admin,
                         },
                     )
                 if (vehicle_index + month_offset) % 4 == 0:
@@ -142,7 +150,7 @@ class Command(BaseCommand):
                         description="Демо: замена изношенных деталей",
                         defaults={
                             "amount": Decimal(4500 + vehicle_index * 1100),
-                            "created_by": demo,
+                            "created_by": admin,
                         },
                     )
 
@@ -160,11 +168,11 @@ class Command(BaseCommand):
                 defaults={
                     "end_date": start_date + timedelta(days=duration - 1),
                     "loss_amount": loss,
-                    "created_by": demo,
+                    "created_by": admin,
                 },
             )
 
         self.stdout.write(self.style.SUCCESS("Демонстрационные данные готовы."))
-        self.stdout.write("Менеджер: demo / demo12345")
+        self.stdout.write("Администратор: admin / admin12345")
         self.stdout.write("Механик: mechanic / mechanic12345")
         self.stdout.write("Бухгалтер: accountant / accountant12345")
