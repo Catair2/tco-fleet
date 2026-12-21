@@ -1,0 +1,13 @@
+<div class="recommendation-list">
+    {% for item in recommendations %}
+    <article class="recommendation {{ item.level }}">
+        <div class="recommendation-heading">
+            <a href="{% url 'vehicle_detail' item.vehicle.pk %}">{{ item.vehicle.plate_number }}</a>
+            <strong>{{ item.title }}</strong>
+        </div>
+        <p>{{ item.text }}</p>
+    </article>
+    {% empty %}
+    <div class="empty-state">{{ empty_text|default:'По текущим данным рекомендаций нет.' }}</div>
+    {% endfor %}
+</div>

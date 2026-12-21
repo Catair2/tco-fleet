@@ -11,6 +11,9 @@
     <table><thead><tr><th>Автомобиль</th><th class="number">Расходы</th><th class="number">Амортизация</th><th class="number">Простои</th><th class="number">TCO</th><th class="number">Пробег</th><th class="number">₽ / км</th></tr></thead><tbody>{% for item in metrics %}<tr><td>{{ item.vehicle.make }} {{ item.vehicle.model }}<small>{{ item.vehicle.plate_number }}</small></td><td class="number">{{ item.expenses|intcomma }} ₽</td><td class="number">{{ item.depreciation|intcomma }} ₽</td><td class="number">{{ item.downtime_losses|intcomma }} ₽</td><td class="number"><strong>{{ item.tco|intcomma }} ₽</strong></td><td class="number">{{ item.mileage|intcomma }} км</td><td class="number">{% if item.cost_per_km is not None %}{{ item.cost_per_km|floatformat:2 }} ₽{% else %}—{% endif %}</td></tr>{% empty %}<tr><td colspan="7">Нет данных за выбранный период.</td></tr>{% endfor %}</tbody></table>
     <h2>Структура фактических расходов</h2>
     <table><thead><tr><th>Категория</th><th class="number">Сумма</th><th class="number">Доля</th></tr></thead><tbody>{% for item in categories %}<tr><td>{{ item.label }}</td><td class="number">{{ item.total|intcomma }} ₽</td><td class="number">{{ item.percent }}%</td></tr>{% empty %}<tr><td colspan="3">Расходы отсутствуют.</td></tr>{% endfor %}</tbody></table>
+    <h2>Прогноз на следующий месяц</h2>
+    <table><thead><tr><th>Показатель</th><th class="number">Сумма</th></tr></thead><tbody><tr><td>Все фактические расходы</td><td class="number">{{ totals.forecast|intcomma }} ₽</td></tr><tr><td>Плановое ТО и внеплановый ремонт</td><td class="number">{{ totals.maintenance_forecast|intcomma }} ₽</td></tr></tbody></table>
+    <p class="note">Прогноз рассчитан как среднее за три прошлых полных календарных месяца.</p>
     <footer class="report-footer">Сформировано в TCO-Fleet · {{ user.username }}</footer>
 </section>
 {% endblock %}

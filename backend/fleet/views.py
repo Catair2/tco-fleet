@@ -15,7 +15,6 @@ from .calculations import (
     default_period,
     fleet_metrics,
     monthly_expense_series,
-    vehicle_metrics,
 )
 from .forms import (
     DowntimeForm,
@@ -51,6 +50,9 @@ def totals_for(metrics):
         "mileage": sum((item["mileage"] for item in metrics), ZERO),
         "tco": sum((item["tco"] for item in metrics), ZERO),
         "forecast": sum((item["forecast"] for item in metrics), ZERO),
+        "maintenance_forecast": sum(
+            (item["maintenance_forecast"] for item in metrics), ZERO
+        ),
     }
 
 
@@ -65,6 +67,11 @@ def dashboard(request):
         if totals["mileage"]
         else None
     )
+    recommendations = [
+        recommendation
+        for item in metrics
+        for recommendation in item["recommendations"]
+    ]
     return render(
         request,
         "fleet/dashboard.html",
@@ -76,6 +83,7 @@ def dashboard(request):
             "vehicle_count": len(vehicles),
             "monthly": monthly_expense_series(reference_date=end),
             "categories": category_breakdown(start, end),
+            "recommendations": recommendations,
             "recent_expenses": Expense.objects.select_related("vehicle")[:6],
         },
     )
@@ -177,12 +185,15 @@ def vehicle_edit(request, pk):
 def vehicle_detail(request, pk):
     vehicle = get_object_or_404(Vehicle, pk=pk)
     start, end = requested_period(request)
+    all_metrics = fleet_metrics(Vehicle.objects.all(), start, end)
+    metrics = next(item for item in all_metrics if item["vehicle"].pk == vehicle.pk)
     return render(
         request,
         "fleet/vehicle_detail.html",
         {
             "vehicle": vehicle,
-            "metrics": vehicle_metrics(vehicle, start, end),
+            "metrics": metrics,
+            "recommendations": metrics["recommendations"],
             "start": start,
             "end": end,
             "expenses": vehicle.expenses.all()[:10],
@@ -350,7 +361,20 @@ def report_export(request):
     )
     response.write("\ufeff")
     writer = csv.writer(response, delimiter=";")
-    writer.writerow(["Госномер", "Автомобиль", "Расходы", "Амортизация", "Потери от простоев", "TCO", "Пробег", "₽/км", "Прогноз"])
+    writer.writerow(
+        [
+            "Госномер",
+            "Автомобиль",
+            "Расходы",
+            "Амортизация",
+            "Потери от простоев",
+            "TCO",
+            "Пробег",
+            "₽/км",
+            "Прогноз",
+            "Прогноз ТО и ремонта",
+        ]
+    )
     for item in metrics:
         vehicle = item["vehicle"]
         writer.writerow(
@@ -364,6 +388,7 @@ def report_export(request):
                 item["mileage"],
                 item["cost_per_km"] or "",
                 item["forecast"],
+                item["maintenance_forecast"],
             ]
         )
     return response

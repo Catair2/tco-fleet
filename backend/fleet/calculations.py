@@ -37,15 +37,16 @@ def depreciation_for_period(vehicle, start, end):
     return (daily_cost * days).quantize(Decimal("0.01"))
 
 
-def forecast_next_month(vehicle, reference_date):
+def forecast_next_month(vehicle, reference_date, categories=None):
     current_month = reference_date.replace(day=1)
     monthly_totals = []
     for offset in (-3, -2, -1):
         month_start = shift_month(current_month, offset)
         month_end = shift_month(current_month, offset + 1) - timedelta(days=1)
-        total = vehicle.expenses.filter(
-            date__range=(month_start, month_end)
-        ).aggregate(total=Sum("amount"))["total"]
+        expenses = vehicle.expenses.filter(date__range=(month_start, month_end))
+        if categories:
+            expenses = expenses.filter(category__in=categories)
+        total = expenses.aggregate(total=Sum("amount"))["total"]
         monthly_totals.append(total or ZERO)
     return (sum(monthly_totals, ZERO) / Decimal(3)).quantize(Decimal("0.01"))
 
@@ -65,6 +66,9 @@ def vehicle_metrics(vehicle, start, end):
     expenses = vehicle.expenses.filter(date__range=(start, end)).aggregate(
         total=Sum("amount")
     )["total"] or ZERO
+    repair_expenses = vehicle.expenses.filter(
+        date__range=(start, end), category=Expense.Category.REPAIR
+    ).aggregate(total=Sum("amount"))["total"] or ZERO
     mileage = vehicle.mileage_records.filter(date__range=(start, end)).aggregate(
         total=Sum("kilometers")
     )["total"] or ZERO
@@ -72,20 +76,79 @@ def vehicle_metrics(vehicle, start, end):
     downtime_losses = downtime_loss_for_period(vehicle, start, end)
     tco = (expenses + depreciation + downtime_losses).quantize(Decimal("0.01"))
     cost_per_km = (tco / mileage).quantize(Decimal("0.01")) if mileage else None
-    return {
+    maintenance_forecast = forecast_next_month(
+        vehicle,
+        end,
+        categories=[Expense.Category.PLANNED_SERVICE, Expense.Category.REPAIR],
+    )
+    metrics = {
         "vehicle": vehicle,
         "expenses": expenses,
+        "repair_expenses": repair_expenses,
         "depreciation": depreciation,
         "downtime_losses": downtime_losses,
         "mileage": mileage,
         "tco": tco,
         "cost_per_km": cost_per_km,
         "forecast": forecast_next_month(vehicle, end),
+        "maintenance_forecast": maintenance_forecast,
+        "recommendations": [],
     }
+    if not mileage:
+        metrics["recommendations"].append(
+            {
+                "vehicle": vehicle,
+                "level": "info",
+                "title": "Недостаточно данных о пробеге",
+                "text": "Добавьте пробег за выбранный период, чтобы рассчитать стоимость километра.",
+            }
+        )
+    next_service = vehicle.next_service_date
+    if next_service and next_service < end:
+        metrics["recommendations"].append(
+            {
+                "vehicle": vehicle,
+                "level": "warning",
+                "title": "Плановое ТО просрочено",
+                "text": f"Дата следующего ТО была {next_service:%d.%m.%Y}. Проверьте состояние автомобиля.",
+            }
+        )
+    return metrics
 
 
 def fleet_metrics(vehicles, start, end):
-    return [vehicle_metrics(vehicle, start, end) for vehicle in vehicles]
+    metrics = [vehicle_metrics(vehicle, start, end) for vehicle in vehicles]
+    if not metrics:
+        return metrics
+
+    average_repair = sum((item["repair_expenses"] for item in metrics), ZERO) / len(metrics)
+    for item in metrics:
+        if item["repair_expenses"] > average_repair:
+            item["recommendations"].append(
+                {
+                    "vehicle": item["vehicle"],
+                    "level": "warning",
+                    "title": "Расходы на ремонт выше средних по автопарку",
+                    "text": "Проверьте причины ремонтов и соблюдение графика обслуживания.",
+                }
+            )
+
+    with_mileage = [item for item in metrics if item["cost_per_km"] is not None]
+    if len(with_mileage) > 1:
+        average_cost = sum((item["cost_per_km"] for item in with_mileage), ZERO) / len(with_mileage)
+        highest_cost = max(item["cost_per_km"] for item in with_mileage)
+        if highest_cost > average_cost:
+            for item in with_mileage:
+                if item["cost_per_km"] == highest_cost:
+                    item["recommendations"].append(
+                        {
+                            "vehicle": item["vehicle"],
+                            "level": "warning",
+                            "title": "Самая высокая стоимость километра",
+                            "text": "Стоит проверить расход топлива, ремонтные затраты и потери от простоев.",
+                        }
+                    )
+    return metrics
 
 
 def category_breakdown(start, end):

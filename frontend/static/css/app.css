@@ -146,6 +146,12 @@ textarea.form-control { min-height: 92px; resize: vertical; }
 .category-item small { font-size: .72rem; }
 .progress { height: 7px; margin: 7px 0 3px; border-radius: 99px; background: var(--surface-muted); overflow: hidden; }
 .progress span { display: block; width: var(--progress); height: 100%; border-radius: inherit; background: var(--accent-600); }
+.recommendation-list { display: grid; gap: 10px; }
+.recommendation { padding: 14px 16px; border: 1px solid var(--line); border-left: 4px solid var(--accent-600); border-radius: 9px; background: var(--surface-muted); }
+.recommendation.warning { border-left-color: var(--danger); }
+.recommendation-heading { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 4px; }
+.recommendation-heading a { font-family: "Consolas", monospace; font-weight: 700; }
+.recommendation p { margin: 0; color: var(--ink-700); font-size: .88rem; }
 
 .table-wrap { width: 100%; overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: .9rem; }
