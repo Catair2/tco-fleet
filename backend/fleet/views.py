@@ -17,6 +17,7 @@ from .calculations import (
     monthly_expense_series,
 )
 from .forms import (
+    MECHANIC_EXPENSE_CATEGORIES,
     DowntimeForm,
     DriverForm,
     EmployeeCreationForm,
@@ -27,6 +28,16 @@ from .forms import (
 from .models import DowntimeRecord, Driver, Expense, Vehicle
 
 ZERO = Decimal("0.00")
+
+
+def can_edit_expense(user, expense):
+    if not user.has_perm("fleet.change_expense"):
+        return False
+    if user.is_superuser:
+        return True
+    if user.groups.filter(name="Механики").exists():
+        return expense.category in MECHANIC_EXPENSE_CATEGORIES
+    return True
 
 
 def requested_period(request):
@@ -214,11 +225,14 @@ def expense_list(request):
         expenses = expenses.filter(category=selected_category)
     start, end = requested_period(request)
     expenses = expenses.filter(date__range=(start, end))
+    expense_rows = list(expenses[:250])
+    for expense in expense_rows:
+        expense.can_edit = can_edit_expense(request.user, expense)
     return render(
         request,
         "fleet/expense_list.html",
         {
-            "expenses": expenses[:250],
+            "expenses": expense_rows,
             "vehicles": Vehicle.objects.all(),
             "categories": Expense.Category.choices,
             "selected_vehicle": selected_vehicle,
@@ -234,7 +248,7 @@ def expense_create(request):
     initial = {"date": date.today()}
     if request.GET.get("vehicle", "").isdigit():
         initial["vehicle"] = request.GET["vehicle"]
-    form = ExpenseForm(request.POST or None, initial=initial)
+    form = ExpenseForm(request.POST or None, initial=initial, user=request.user)
     if request.method == "POST" and form.is_valid():
         expense = form.save(commit=False)
         expense.created_by = request.user
@@ -247,7 +261,9 @@ def expense_create(request):
 @permission_required("fleet.change_expense", raise_exception=True)
 def expense_edit(request, pk):
     expense = get_object_or_404(Expense, pk=pk)
-    form = ExpenseForm(request.POST or None, instance=expense)
+    if not can_edit_expense(request.user, expense):
+        raise PermissionDenied
+    form = ExpenseForm(request.POST or None, instance=expense, user=request.user)
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Расход обновлён.")

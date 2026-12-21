@@ -7,6 +7,11 @@ from django.contrib.auth.models import Group, Permission
 
 from .models import DowntimeRecord, Driver, Expense, MileageRecord, Vehicle
 
+MECHANIC_EXPENSE_CATEGORIES = {
+    Expense.Category.PLANNED_SERVICE,
+    Expense.Category.REPAIR,
+}
+
 
 class StyledFormMixin:
     def __init__(self, *args, **kwargs):
@@ -24,6 +29,7 @@ class EmployeeCreationForm(StyledFormMixin, UserCreationForm):
         label="Роль",
         choices=[
             ("mechanic", "Механик"),
+            ("accountant", "Бухгалтер"),
             ("manager", "Руководитель автопарка"),
         ],
     )
@@ -43,13 +49,19 @@ class EmployeeCreationForm(StyledFormMixin, UserCreationForm):
         if commit:
             user.save()
             role = self.cleaned_data["role"]
-            group_name = "Механики" if role == "mechanic" else "Руководители автопарка"
-            group, _ = Group.objects.get_or_create(name=group_name)
+            group_names = {
+                "mechanic": "Механики",
+                "accountant": "Бухгалтеры",
+                "manager": "Руководители автопарка",
+            }
+            group, _ = Group.objects.get_or_create(name=group_names[role])
             fleet_permissions = Permission.objects.filter(content_type__app_label="fleet")
             if role == "mechanic":
                 fleet_permissions = fleet_permissions.filter(
                     codename__in=["add_expense", "change_expense", "add_mileagerecord"]
                 )
+            elif role == "accountant":
+                fleet_permissions = fleet_permissions.filter(codename__startswith="view_")
             group.permissions.set(fleet_permissions)
             user.groups.add(group)
         return user
@@ -91,6 +103,20 @@ class ExpenseForm(StyledFormMixin, forms.ModelForm):
             "date": forms.DateInput(attrs={"type": "date"}),
             "description": forms.Textarea(attrs={"rows": 3}),
         }
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        is_mechanic = (
+            user
+            and not user.is_superuser
+            and user.groups.filter(name="Механики").exists()
+        )
+        if is_mechanic:
+            self.fields["category"].choices = [
+                (value, label)
+                for value, label in self.fields["category"].choices
+                if not value or value in MECHANIC_EXPENSE_CATEGORIES
+            ]
 
 
 class MileageForm(StyledFormMixin, forms.ModelForm):

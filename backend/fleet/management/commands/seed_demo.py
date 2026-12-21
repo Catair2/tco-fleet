@@ -25,6 +25,7 @@ class Command(BaseCommand):
 
         managers, _ = Group.objects.get_or_create(name="Руководители автопарка")
         mechanics, _ = Group.objects.get_or_create(name="Механики")
+        accountants, _ = Group.objects.get_or_create(name="Бухгалтеры")
         fleet_permissions = Permission.objects.filter(content_type__app_label="fleet")
         managers.permissions.set(fleet_permissions)
         mechanics.permissions.set(
@@ -32,6 +33,7 @@ class Command(BaseCommand):
                 codename__in=["add_expense", "change_expense", "add_mileagerecord"]
             )
         )
+        accountants.permissions.set(fleet_permissions.filter(codename__startswith="view_"))
         demo.groups.add(managers)
         mechanic, mechanic_created = User.objects.get_or_create(
             username="mechanic", defaults={"first_name": "Иван", "last_name": "Механик"}
@@ -40,6 +42,13 @@ class Command(BaseCommand):
             mechanic.set_password("mechanic12345")
             mechanic.save()
         mechanic.groups.add(mechanics)
+        accountant, accountant_created = User.objects.get_or_create(
+            username="accountant", defaults={"first_name": "Ольга", "last_name": "Бухгалтер"}
+        )
+        if accountant_created:
+            accountant.set_password("accountant12345")
+            accountant.save()
+        accountant.groups.add(accountants)
 
         today = date.today()
 
@@ -158,3 +167,4 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("Демонстрационные данные готовы."))
         self.stdout.write("Менеджер: demo / demo12345")
         self.stdout.write("Механик: mechanic / mechanic12345")
+        self.stdout.write("Бухгалтер: accountant / accountant12345")
