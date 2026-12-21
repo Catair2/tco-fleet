@@ -9,6 +9,7 @@ from django.db import connections
 from django.db.models import Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 
 from .calculations import (
     category_breakdown,
@@ -23,9 +24,11 @@ from .forms import (
     EmployeeCreationForm,
     ExpenseForm,
     MileageForm,
+    VehicleDriverForm,
     VehicleForm,
 )
 from .models import DowntimeRecord, Driver, Expense, Vehicle
+from .roles import ACCOUNTANT, DRIVER, MANAGER, MECHANIC, get_user_role
 
 ZERO = Decimal("0.00")
 
@@ -33,11 +36,20 @@ ZERO = Decimal("0.00")
 def can_edit_expense(user, expense):
     if not user.has_perm("fleet.change_expense"):
         return False
-    if user.is_superuser:
-        return True
-    if user.groups.filter(name="Механики").exists():
+    if get_user_role(user) == MECHANIC:
         return expense.category in MECHANIC_EXPENSE_CATEGORIES
-    return True
+    return get_user_role(user) == MANAGER
+
+
+def vehicles_for_user(user):
+    vehicles = Vehicle.objects.all()
+    if get_user_role(user) == DRIVER:
+        return vehicles.filter(driver__user=user)
+    return vehicles
+
+
+def can_view_analytics(user):
+    return get_user_role(user) in {MANAGER, ACCOUNTANT}
 
 
 def requested_period(request):
@@ -69,6 +81,10 @@ def totals_for(metrics):
 
 @login_required
 def dashboard(request):
+    if get_user_role(request.user) in {DRIVER, MECHANIC}:
+        return redirect("vehicle_list")
+    if not can_view_analytics(request.user):
+        raise PermissionDenied
     start, end = requested_period(request)
     vehicles = list(Vehicle.objects.all())
     metrics = fleet_metrics(vehicles, start, end)
@@ -114,10 +130,12 @@ def user_create(request):
 
 @login_required
 def driver_list(request):
+    if get_user_role(request.user) != MANAGER:
+        raise PermissionDenied
     return render(
         request,
         "fleet/driver_list.html",
-        {"drivers": Driver.objects.prefetch_related("vehicles")},
+        {"drivers": Driver.objects.select_related("user").prefetch_related("vehicles")},
     )
 
 
@@ -148,7 +166,7 @@ def driver_edit(request, pk):
 def vehicle_list(request):
     query = request.GET.get("q", "").strip()
     vehicle_type = request.GET.get("type", "")
-    vehicles = Vehicle.objects.all()
+    vehicles = vehicles_for_user(request.user)
     if query:
         vehicles = vehicles.filter(
             Q(plate_number__icontains=query)
@@ -195,14 +213,18 @@ def vehicle_edit(request, pk):
 @login_required
 def vehicle_detail(request, pk):
     vehicle = get_object_or_404(Vehicle, pk=pk)
+    available_vehicles = vehicles_for_user(request.user)
+    if not available_vehicles.filter(pk=vehicle.pk).exists():
+        raise PermissionDenied
     start, end = requested_period(request)
-    all_metrics = fleet_metrics(Vehicle.objects.all(), start, end)
+    all_metrics = fleet_metrics(available_vehicles, start, end)
     metrics = next(item for item in all_metrics if item["vehicle"].pk == vehicle.pk)
     return render(
         request,
         "fleet/vehicle_detail.html",
         {
             "vehicle": vehicle,
+            "driver_form": VehicleDriverForm(instance=vehicle),
             "metrics": metrics,
             "recommendations": metrics["recommendations"],
             "start": start,
@@ -214,9 +236,39 @@ def vehicle_detail(request, pk):
     )
 
 
+@permission_required("fleet.change_vehicle", raise_exception=True)
+@require_POST
+def vehicle_driver_update(request, pk):
+    vehicle = get_object_or_404(Vehicle, pk=pk)
+    if request.POST.get("action") == "remove":
+        previous_driver = vehicle.driver
+        vehicle.driver = None
+        vehicle.save(update_fields=["driver"])
+        if previous_driver:
+            messages.success(
+                request, f"Водитель {previous_driver.full_name} откреплён от автомобиля."
+            )
+        else:
+            messages.info(request, "У автомобиля уже не было назначенного водителя.")
+        return redirect("vehicle_detail", pk=vehicle.pk)
+
+    form = VehicleDriverForm(request.POST, instance=vehicle)
+    if form.is_valid():
+        form.save()
+        messages.success(
+            request, f"Водитель {vehicle.driver.full_name} назначен на автомобиль."
+        )
+    else:
+        messages.error(request, "Выберите водителя из списка.")
+    return redirect("vehicle_detail", pk=vehicle.pk)
+
+
 @login_required
 def expense_list(request):
-    expenses = Expense.objects.select_related("vehicle", "created_by")
+    vehicles = vehicles_for_user(request.user)
+    expenses = Expense.objects.select_related("vehicle", "created_by").filter(
+        vehicle__in=vehicles
+    )
     selected_vehicle = request.GET.get("vehicle", "")
     selected_category = request.GET.get("category", "")
     if selected_vehicle.isdigit():
@@ -233,7 +285,7 @@ def expense_list(request):
         "fleet/expense_list.html",
         {
             "expenses": expense_rows,
-            "vehicles": Vehicle.objects.all(),
+            "vehicles": vehicles,
             "categories": Expense.Category.choices,
             "selected_vehicle": selected_vehicle,
             "selected_category": selected_category,
@@ -278,7 +330,7 @@ def mileage_create(request):
     initial = {"date": date.today()}
     if request.GET.get("vehicle", "").isdigit():
         initial["vehicle"] = request.GET["vehicle"]
-    form = MileageForm(request.POST or None, initial=initial)
+    form = MileageForm(request.POST or None, initial=initial, user=request.user)
     if request.method == "POST" and form.is_valid():
         mileage = form.save(commit=False)
         mileage.created_by = request.user
@@ -291,8 +343,9 @@ def mileage_create(request):
 @login_required
 def downtime_list(request):
     start, end = requested_period(request)
+    vehicles = vehicles_for_user(request.user)
     records = DowntimeRecord.objects.select_related("vehicle", "created_by").filter(
-        start_date__lte=end, end_date__gte=start
+        vehicle__in=vehicles, start_date__lte=end, end_date__gte=start
     )
     selected_vehicle = request.GET.get("vehicle", "")
     if selected_vehicle.isdigit():
@@ -302,7 +355,7 @@ def downtime_list(request):
         "fleet/downtime_list.html",
         {
             "records": records[:250],
-            "vehicles": Vehicle.objects.all(),
+            "vehicles": vehicles,
             "selected_vehicle": selected_vehicle,
             "start": start,
             "end": end,
@@ -315,7 +368,7 @@ def downtime_create(request):
     initial = {"start_date": date.today(), "end_date": date.today()}
     if request.GET.get("vehicle", "").isdigit():
         initial["vehicle"] = request.GET["vehicle"]
-    form = DowntimeForm(request.POST or None, initial=initial)
+    form = DowntimeForm(request.POST or None, initial=initial, user=request.user)
     if request.method == "POST" and form.is_valid():
         downtime = form.save(commit=False)
         downtime.created_by = request.user
@@ -328,7 +381,7 @@ def downtime_create(request):
 @permission_required("fleet.change_downtimerecord", raise_exception=True)
 def downtime_edit(request, pk):
     downtime = get_object_or_404(DowntimeRecord, pk=pk)
-    form = DowntimeForm(request.POST or None, instance=downtime)
+    form = DowntimeForm(request.POST or None, instance=downtime, user=request.user)
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Данные простоя обновлены.")
@@ -342,6 +395,8 @@ def downtime_edit(request, pk):
 
 @login_required
 def compare(request):
+    if not can_view_analytics(request.user):
+        raise PermissionDenied
     start, end = requested_period(request)
     metrics = fleet_metrics(Vehicle.objects.all(), start, end)
     metrics.sort(key=lambda item: item["tco"], reverse=True)
@@ -352,6 +407,8 @@ def compare(request):
 
 @login_required
 def report(request):
+    if not can_view_analytics(request.user):
+        raise PermissionDenied
     start, end = requested_period(request)
     metrics = fleet_metrics(Vehicle.objects.all(), start, end)
     return render(
@@ -369,6 +426,8 @@ def report(request):
 
 @login_required
 def report_export(request):
+    if not can_view_analytics(request.user):
+        raise PermissionDenied
     start, end = requested_period(request)
     metrics = fleet_metrics(Vehicle.objects.all(), start, end)
     response = HttpResponse(content_type="text/csv; charset=utf-8-sig")

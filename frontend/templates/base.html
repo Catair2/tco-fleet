@@ -19,13 +19,13 @@
             <span><strong>Fleet</strong><small>учёт автопарка</small></span>
         </a>
         <nav class="main-nav" aria-label="Основная навигация">
-            <a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == 'dashboard' %}class="active" aria-current="page"{% endif %}>Обзор</a>
+            {% if user_role == 'manager' or user_role == 'accountant' %}<a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == 'dashboard' %}class="active" aria-current="page"{% endif %}>Обзор</a>{% endif %}
             <a href="{% url 'vehicle_list' %}" {% if 'vehicle' in request.resolver_match.url_name %}class="active" aria-current="page"{% endif %}>Автомобили</a>
-            <a href="{% url 'driver_list' %}" {% if 'driver' in request.resolver_match.url_name %}class="active" aria-current="page"{% endif %}>Водители</a>
+            {% if user_role == 'manager' %}<a href="{% url 'driver_list' %}" {% if 'driver' in request.resolver_match.url_name %}class="active" aria-current="page"{% endif %}>Водители</a>{% endif %}
             <a href="{% url 'expense_list' %}" {% if 'expense' in request.resolver_match.url_name %}class="active" aria-current="page"{% endif %}>Расходы</a>
             <a href="{% url 'downtime_list' %}" {% if 'downtime' in request.resolver_match.url_name %}class="active" aria-current="page"{% endif %}>Простои</a>
-            <a href="{% url 'compare' %}" {% if request.resolver_match.url_name == 'compare' %}class="active" aria-current="page"{% endif %}>Сравнение</a>
-            <a href="{% url 'report' %}" {% if 'report' in request.resolver_match.url_name %}class="active" aria-current="page"{% endif %}>Отчёты</a>
+            {% if user_role == 'manager' or user_role == 'accountant' %}<a href="{% url 'compare' %}" {% if request.resolver_match.url_name == 'compare' %}class="active" aria-current="page"{% endif %}>Сравнение</a>
+            <a href="{% url 'report' %}" {% if 'report' in request.resolver_match.url_name %}class="active" aria-current="page"{% endif %}>Отчёты</a>{% endif %}
             {% if user.is_superuser %}<a href="{% url 'user_create' %}" {% if request.resolver_match.url_name == 'user_create' %}class="active" aria-current="page"{% endif %}>Пользователи</a>{% endif %}
         </nav>
         <div class="sidebar-note">
@@ -62,6 +62,6 @@
     {% block public_content %}{% endblock %}
 </main>
 {% endif %}
-<script src="{% static 'js/app.js' %}" defer></script>
+<script src="{% static 'js/app.js' %}?v=2" defer></script>
 </body>
 </html>

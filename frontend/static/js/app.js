@@ -31,4 +31,17 @@ document.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll("[data-back]").forEach((button) => {
         button.addEventListener("click", () => window.history.back());
     });
+
+    const roleSelect = document.querySelector('select[name="role"]');
+    const driverField = document.querySelector("[data-driver-field]");
+    if (roleSelect && driverField) {
+        const driverSelect = driverField.querySelector("select");
+        const updateDriverField = () => {
+            const isDriver = roleSelect.value === "driver";
+            driverField.hidden = !isDriver;
+            driverSelect.required = isDriver;
+        };
+        roleSelect.addEventListener("change", updateDriverField);
+        updateDriverField();
+    }
 });

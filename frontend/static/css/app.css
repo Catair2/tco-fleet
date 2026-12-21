@@ -178,6 +178,10 @@ td small { display: block; }
 .detail-list { margin: 0; }
 .action-panel { display: flex; align-items: flex-start; flex-direction: column; gap: 14px; }
 .action-panel p { max-width: 55ch; color: var(--ink-500); }
+.driver-assignment { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; }
+.driver-assignment-form { display: flex; flex: 1 1 540px; align-items: flex-end; gap: 12px; }
+.driver-assignment-form .form-group { flex: 1 1 280px; }
+.driver-assignment-remove { margin-left: auto; }
 
 .form-panel { max-width: 940px; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
@@ -241,8 +245,9 @@ td small { display: block; }
     .bar-track { height: 145px; }
     .bar-value { display: none; }
     .bar-item { grid-template-rows: 1fr 24px; }
-    .period-form, .filter-bar { align-items: stretch; flex-direction: column; }
+    .period-form, .filter-bar, .driver-assignment-form { align-items: stretch; flex-direction: column; }
     .period-form > div, .filter-bar > div { width: 100%; }
+    .driver-assignment-remove { width: 100%; margin-left: 0; }
     .button { width: 100%; }
     .button-row { width: 100%; }
     .topbar-user form { margin-left: 0; }

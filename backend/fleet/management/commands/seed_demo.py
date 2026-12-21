@@ -34,14 +34,30 @@ class Command(BaseCommand):
         managers, _ = Group.objects.get_or_create(name="Руководители автопарка")
         mechanics, _ = Group.objects.get_or_create(name="Механики")
         accountants, _ = Group.objects.get_or_create(name="Бухгалтеры")
+        drivers, _ = Group.objects.get_or_create(name="Водители")
         fleet_permissions = Permission.objects.filter(content_type__app_label="fleet")
         managers.permissions.set(fleet_permissions)
         mechanics.permissions.set(
             fleet_permissions.filter(
-                codename__in=["add_expense", "change_expense", "add_mileagerecord"]
+                codename__in=[
+                    "add_expense",
+                    "change_expense",
+                    "add_mileagerecord",
+                    "add_downtimerecord",
+                    "change_downtimerecord",
+                ]
             )
         )
         accountants.permissions.set(fleet_permissions.filter(codename__startswith="view_"))
+        drivers.permissions.set(
+            fleet_permissions.filter(
+                codename__in=[
+                    "add_expense",
+                    "add_mileagerecord",
+                    "add_downtimerecord",
+                ]
+            )
+        )
         admin.groups.add(managers)
         mechanic, mechanic_created = User.objects.get_or_create(
             username="mechanic", defaults={"first_name": "Иван", "last_name": "Механик"}
@@ -96,7 +112,9 @@ class Command(BaseCommand):
             ("Сергей Морозов", "+7 911 555-01-04", "2926 100004", "C, CE"),
             ("Николай Фролов", "+7 911 555-01-05", "2926 100005", "B, C"),
         ]
-        for vehicle, data in zip(vehicles, drivers_data, strict=True):
+        for index, (vehicle, data) in enumerate(
+            zip(vehicles, drivers_data, strict=True), start=1
+        ):
             full_name, phone, license_number, categories = data
             driver, _ = Driver.objects.get_or_create(
                 license_number=license_number,
@@ -106,6 +124,18 @@ class Command(BaseCommand):
                     "license_categories": categories,
                 },
             )
+            first_name, last_name = full_name.split(" ", 1)
+            driver_user, user_created = User.objects.get_or_create(
+                username=f"driver{index}",
+                defaults={"first_name": first_name, "last_name": last_name},
+            )
+            if user_created:
+                driver_user.set_password("driver12345")
+                driver_user.save()
+            driver_user.groups.add(drivers)
+            if driver.user_id != driver_user.id:
+                driver.user = driver_user
+                driver.save(update_fields=["user"])
             if vehicle.driver_id != driver.id:
                 vehicle.driver = driver
                 vehicle.save(update_fields=["driver"])
@@ -176,3 +206,4 @@ class Command(BaseCommand):
         self.stdout.write("Администратор: admin / admin12345")
         self.stdout.write("Механик: mechanic / mechanic12345")
         self.stdout.write("Бухгалтер: accountant / accountant12345")
+        self.stdout.write("Водители: driver1—driver5 / driver12345")

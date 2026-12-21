@@ -6,6 +6,14 @@ from django.db import models
 
 
 class Driver(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="driver_profile",
+        verbose_name="Учётная запись",
+        null=True,
+        blank=True,
+    )
     full_name = models.CharField("ФИО", max_length=120)
     phone = models.CharField("Телефон", max_length=30, blank=True)
     license_number = models.CharField("Водительское удостоверение", max_length=30, unique=True)
