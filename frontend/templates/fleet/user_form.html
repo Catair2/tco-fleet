@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block title %}Новый пользователь — TCO-Fleet{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">Администрирование</p><h1>Новый пользователь</h1><p>Создайте логин и пароль для сотрудника и выберите его роль. Пароль можно будет передать отдельно.</p></div></div>
+<section class="panel form-panel">{% include 'fleet/_model_form.html' %}</section>
+{% endblock %}

@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
+from django.core.exceptions import PermissionDenied
 from django.db import connections
 from django.db.models import Q
 from django.http import HttpResponse, JsonResponse
@@ -16,7 +17,7 @@ from .calculations import (
     monthly_expense_series,
     vehicle_metrics,
 )
-from .forms import ExpenseForm, MileageForm, VehicleForm
+from .forms import EmployeeCreationForm, ExpenseForm, MileageForm, VehicleForm
 from .models import Expense, Vehicle
 
 ZERO = Decimal("0.00")
@@ -70,6 +71,18 @@ def dashboard(request):
             "recent_expenses": Expense.objects.select_related("vehicle")[:6],
         },
     )
+
+
+@login_required
+def user_create(request):
+    if not request.user.is_superuser:
+        raise PermissionDenied
+    form = EmployeeCreationForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        user = form.save()
+        messages.success(request, f"Пользователь {user.username} создан.")
+        return redirect("user_create")
+    return render(request, "fleet/user_form.html", {"form": form})
 
 
 @login_required
